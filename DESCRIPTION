@@ -124,6 +124,7 @@ Remotes:
     github::ThinkR-open/testdown
 Additional_repositories: 
     https://noaa-fisheries-integrated-toolbox.r-universe.dev
+Config/Rcpp/registration: none
 Config/testthat/edition: 3
 Config/testthat/parallel: false
 Encoding: UTF-8
@@ -133,4 +134,3 @@ NeedsCompilation: yes
 Roxygen: list(markdown = TRUE, roclets = c("rd", "namespace"))
 RoxygenNote: 7.3.3
 SystemRequirements: GNU make
-Config/Rcpp/registration: none

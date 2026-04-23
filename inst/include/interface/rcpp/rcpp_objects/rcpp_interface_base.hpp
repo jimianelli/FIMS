@@ -100,7 +100,6 @@ class Parameter {
   }
 };
 
-
 /**
  * @brief Sanitize a double value by replacing NaN or Inf with -999.0.
  *
@@ -136,7 +135,7 @@ RCPP_EXPOSED_CLASS(Parameter)
 // template <>
 // SEXP wrap(const Parameter& p) {
 //   Rcpp::List list = Rcpp::List::create(
-//       Rcpp::Named("id") = p.id_m, 
+//       Rcpp::Named("id") = p.id_m,
 //       Rcpp::Named("value") = p.initial_value_m,
 //       Rcpp::Named("estimated_value") = p.final_value_m,
 //       Rcpp::Named("estimation_type") = p.estimation_type_m.get());
@@ -356,7 +355,6 @@ class ParameterVector {
     }
   }
 };
-
 
 /**
  * @brief Output for std::ostream& for a ParameterVector.
@@ -588,7 +586,7 @@ RCPP_EXPOSED_CLASS(RealVector)
 //    Rcpp::NumericVector ret(x.storage_m->size());
 //     for (size_t i = 0; i < x.storage_m->size(); i++) {
 //       ret[i] = x.storage_m->at(i);
-//     }     
+//     }
 //     return ret;
 //   }
 
@@ -609,7 +607,6 @@ RCPP_EXPOSED_CLASS(RealVector)
 
 // } // namespace traits
 // }
-
 
 /**
  *@brief Base class for all interface objects.
@@ -688,6 +685,5 @@ class FIMSRcppInterfaceBase {
     return ss.str();
   }
 };
-
 
 #endif

@@ -14,9 +14,9 @@
 
 /**
  * @brief Function to register functions with the Rcpp module system.
- * 
+ *
  * This function is called when the Rcpp module is loaded, and it registers
- * all of the TMB C callables. 
+ * all of the TMB C callables.
  */
 extern "C" SEXP fims_post_load_init_tmb() {
 #ifdef TMB_CCALLABLES

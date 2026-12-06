@@ -1,0 +1,114 @@
+---
+title: "Reference points from an age-structured FIMS fit"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Reference points from an age-structured FIMS fit}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+## Choose the age schedules before solving for F
+
+These calculations run after a TMB FIMS fit and leave the fitted objective and
+native projection machinery unchanged. Choose a management-year or averaged
+schedule for natural mortality, spawning weights, maturity, catch weights and
+the relative fishing pressure of each fleet. Use the spawning timing and
+population units appropriate to the assessment. Ages start at age of entry.
+A positive terminal natural mortality gives a finite unfished plus group.
+The example uses simple illustrative schedules on the bundled TMB fit.
+
+```{r}
+library(FIMS)
+ages <- 1:12
+inputs <- reference_point_inputs(
+  M = rep(0.2, 12),
+  selectivity = seq(0.1, 1, length.out = 12),
+  maturity = seq(0, 1, length.out = 12),
+  spawning_weight = rep(0.005, 12),
+  catch_weight = rep(0.005, 12),
+  scale = "mean_one"
+)
+fit <- FIMS::fit_big_optimized
+rp <- fims_reference_points(fit, inputs, recruitment_years = 2:20)
+rp$spr
+rp$msy
+head(rp$dynamic_B0)
+```
+
+For multiple fishing fleets, each selectivity column is the age pattern
+multiplied by that fleet's relative effort. The scalar F acts on all columns
+together and catch weights can vary by fleet. For example, use
+`cbind(0.7 * fishery_a, 0.3 * fishery_b)` for prespecified relative effort.
+The mean-one and peak-one options normalize the **sum** across fishing fleets.
+Keep the F scale with the reference points and use the same schedules for catch.
+
+## Three distinct biomass quantities
+
+- **Dynamic B0** is an unfished trajectory. The fitted FIMS report advances
+  cohorts with natural mortality only and inserts R0 each year, starting at the
+  first-year unfished equilibrium. A counterfactual using time-varying
+  recruitment and/or independently supplied annual schedules can be calculated
+  with `dynamic_unfished_biomass()`; state which recruitment series you use.
+- **B100, B40 and B35** use the chosen historical mean age-entry recruitment
+  times unfished spawning biomass per recruit, multiplied by 1, 0.40 or 0.35.
+  The F targets solve the corresponding SPR ratios. Changing mean recruitment
+  changes these B quantities linearly and leaves the SPR-based F targets
+  unchanged when schedules are held fixed. B35 is an SPR proxy for BMSY.
+- **SRR BMSY and FMSY** maximize deterministic equilibrium yield. For each
+  candidate F, solve the positive equilibrium of
+  `R = SRR(R * SPR(F))`, then evaluate `Y = R * YPR(F)`. BMSY is the
+  spawning biomass at that F. The fitted adapter uses Beverton-Holt and the
+  first-year fitted B0/R0 anchor. The schedule interface also accepts Ricker
+  when supplied with R0, steepness and calibrated unfished SPR. For Ricker,
+  check the reported local stability before interpreting the equilibrium.
+  Increase `max_F` and check the sensitivity to `grid_size` if the search
+  reports an upper-bound optimum. It is a bounded numerical search.
+
+## Tier 3 rates and projected catch
+
+Use the [NPFMC Tier 3 rule](https://www.npfmc.org/fisheries-issues/fisheries/bsai-groundfish-fisheries/):
+the full F35 and F40 apply at or above B40, scale down linearly to zero at
+alpha times B40 (alpha defaults to 0.05), and stay at zero below the cutoff.
+F35 sets the OFL rate; F40 sets the maximum ABC rate. Given next year's
+start-of-year numbers, the catch helper solves the rule separately for the
+two rates when spawning occurs after the beginning of the year. The result
+is calculated with the Baranov equation. A discretionary ABC reduction is
+outside this rule.
+
+```{r}
+F35 <- rp$spr$F[rp$spr$target == 0.35]
+F40 <- rp$spr$F[rp$spr$target == 0.40]
+B40 <- rp$spr$B[rp$spr$target == 0.40]
+tier3_fishing_rates(0.7 * B40, B40, F35, F40)
+N <- rev(ages) * 1e5 # replace with the projection-year numbers from your model
+project_tier3_catch(inputs, N, B40, F35, F40)
+```
+
+## Uncertainty
+
+The fitted wrapper can propagate joint TMB fixed-effect uncertainty from the
+estimated SRR parameters while holding the reference schedules and fitted
+SRR unfished SPR fixed.
+
+```{r}
+set.seed(123)
+u <- fims_reference_points(fit, inputs, recruitment_years = 2:20, n_draws = 30)
+u$srr_uncertainty$quantiles
+u$srr_uncertainty$status
+```
+
+Steepness is fixed in this bundled fit. With fixed biology and steepness,
+uncertainty in R0 changes MSY and BMSY but has no effect on FMSY. An FMSY interval
+that reflects uncertainty in steepness, selectivity or mortality requires
+those quantities to vary jointly. Use `fims_fixed_effect_draws()` and a
+caller-supplied evaluator that rebuilds the uncertain schedules and SRR inputs,
+or pass joint posterior or bootstrap draws directly to `fmsy_uncertainty()`.
+Check convergence and the status counts before using intervals. Upper-bound,
+failed and nonproductive draws are reported, with intervals conditional on
+the valid interior draws. For stock assessments fitted without an estimable
+SRR, run the SPR branch with `use_srr = FALSE`.
+
+The current implementation is annual, with one population per calculation
+and fixed fleet allocation for each equilibrium scenario. Explicit spatial
+movement, age-by-sex dynamics, multiple spawning events, and stochastic
+long-term yield are outside this contribution.
